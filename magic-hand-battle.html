@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Magic Hand Battle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070b18;color:#fff;font-family:system-ui,Arial;overflow:hidden}
+#game{position:relative;width:100vw;height:100dvh;background:radial-gradient(ellipse at 50% 40%,#263b62 0%,#111a32 45%,#070b18 80%);overflow:hidden}
+#arena{position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,#090d18 56%),repeating-linear-gradient(90deg,transparent 0 9%,#ffffff08 9.2% 9.5%);perspective:500px}
+.floor{position:absolute;bottom:-10%;left:-20%;width:140%;height:58%;background:repeating-linear-gradient(0deg,#1b2844 0 2px,transparent 2px 38px),repeating-linear-gradient(90deg,#1b2844 0 2px,transparent 2px 55px);transform:rotateX(58deg);transform-origin:top;opacity:.8}
+#enemy{position:absolute;left:50%;top:25%;transform:translateX(-50%);width:130px;height:220px;filter:drop-shadow(0 0 16px #e63e85);transition:filter .15s}
+.head{position:absolute;top:0;left:42px;width:46px;height:52px;border-radius:45% 45% 40% 40%;background:linear-gradient(120deg,#e4b1a0,#6e4354);border:2px solid #ff92b9}
+.body{position:absolute;top:52px;left:26px;width:78px;height:100px;background:linear-gradient(90deg,#28182e,#7d2e57,#25162b);clip-path:polygon(20% 0,80% 0,100% 100%,0 100%)}
+.leg{position:absolute;top:145px;width:34px;height:74px;background:#30243d;border-radius:12px}.leg.l{left:29px}.leg.r{left:68px}
+#enemy.hit{filter:drop-shadow(0 0 35px #fff) brightness(2);transform:translateX(-50%) scale(1.08)}
+#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;z-index:5}
+.panel{background:#10182acc;border:1px solid #52658d;border-radius:14px;padding:10px 13px;backdrop-filter:blur(6px)}
+#health{width:150px;height:10px;background:#351d35;border-radius:9px;margin-top:7px;overflow:hidden}#hp{height:100%;width:100%;background:#ff477e;transition:width .2s}
+#powers{position:absolute;z-index:6;top:75px;left:50%;transform:translateX(-50%);display:flex;gap:7px;flex-wrap:wrap;justify-content:center;width:95%}
+button{border:1px solid #6478a9;background:#182544;color:white;border-radius:12px;padding:9px 12px;font-weight:700}button.active{border-color:#fff;box-shadow:0 0 14px var(--magic);background:#263b68}
+#hand{position:absolute;z-index:4;bottom:0;left:0;width:100%;height:45%;pointer-events:none}
+#cam{position:absolute;right:10px;bottom:10px;width:110px;height:145px;object-fit:cover;opacity:.22;border-radius:12px;transform:scaleX(-1);border:1px solid #ffffff44}
+#overlay{position:absolute;inset:0;z-index:10;background:#070b18f5;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+#overlay h1{font-size:clamp(30px,8vw,56px);color:#8be9ff;text-shadow:0 0 20px #17baff;margin:0}
+#overlay p{max-width:500px;color:#c4d2ed}
+#start{padding:14px 26px;font-size:18px;background:#1763a8;border:0}
+#message{position:absolute;z-index:7;top:28%;width:100%;text-align:center;font-size:22px;font-weight:900;color:#9df4ff;text-shadow:0 0 15px currentColor}
+#color{position:absolute;z-index:6;bottom:14px;left:12px;background:#11182a;padding:9px;border-radius:12px}
+#spell{position:absolute;z-index:3;left:50%;top:60%;width:30px;height:30px;border-radius:50%;background:var(--magic,#31dfff);box-shadow:0 0 25px 15px var(--magic);display:none;animation:fly .45s ease-out forwards}
+@keyframes fly{to{top:28%;left:50%;transform:scale(5);opacity:0}}
+#hint{position:absolute;bottom:165px;left:0;width:100%;text-align:center;color:#c6d6f3;font-size:13px;z-index:5}
+</style>
+</head>
+<body>
+<div id="game" style="--magic:#31dfff">
+<div id="arena"><div class="floor"></div></div>
+<div id="enemy"><div class="head"></div><div class="body"></div><div class="leg l"></div><div class="leg r"></div></div>
+<div id="hud"><div class="panel">ENEMY HP<div id="health"><div id="hp"></div></div><small id="hptext">100%</small></div><div class="panel">MAGIC HAND ⚡<br><small id="gesture">Camera not started</small></div></div>
+<div id="powers">
+<button class="active" data-power="Fire" data-color="#ff612e">🔥 FIRE</button>
+<button data-power="Ice" data-color="#45d9ff">❄ ICE</button>
+<button data-power="Lightning" data-color="#ffe34d">⚡ LIGHTNING</button>
+<button data-power="Plasma" data-color="#d46aff">🟣 PLASMA</button>
+</div>
+<canvas id="hand"></canvas><video id="cam" autoplay playsinline muted></video>
+<div id="hint">Move your hand in front of the camera • Open palm = cast spell</div>
+<div id="message">SELECT A POWER</div>
+<div id="spell"></div>
+<label id="color">Hand glow <input type="color" id="handcolor" value="#31dfff"></label>
+<div id="overlay"><h1>MAGIC HAND BATTLE</h1><p>One hand. One enemy. Choose a power and cast magic with your real hand gestures. Camera video is processed on your device.</p><button id="start">ALLOW CAMERA & START</button><p id="status">Camera permission is needed for hand tracking.</p></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script>
+const video=document.getElementById('cam'), canvas=document.getElementById('hand'),ctx=canvas.getContext('2d');
+const overlay=document.getElementById('overlay'),status=document.getElementById('status'),enemy=document.getElementById('enemy');
+let hp=100,selected='Fire',magic='#ff612e',lastCast=0,handColor='#31dfff',tracking=false;
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight}resize();addEventListener('resize',resize);
+document.querySelectorAll('[data-power]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-power]').forEach(x=>x.classList.remove('active'));b.classList.add('active');selected=b.dataset.power;magic=b.dataset.color;document.getElementById('game').style.setProperty('--magic',magic);document.getElementById('message').textContent=selected.toUpperCase()+' SELECTED';});
+document.getElementById('handcolor').oninput=e=>{handColor=e.target.value;};
+function cast(x,y){if(Date.now()-lastCast<850||hp<=0)return;lastCast=Date.now();hp=Math.max(0,hp-12);document.getElementById('hp').style.width=hp+'%';document.getElementById('hptext').textContent=hp+'%';enemy.classList.add('hit');setTimeout(()=>enemy.classList.remove('hit'),180);let s=document.getElementById('spell');s.style.display='block';s.style.left=(x*innerWidth)+'px';s.style.top=(y*innerHeight)+'px';s.style.background=magic;s.style.boxShadow='0 0 25px 15px '+magic;s.style.animation='none';s.offsetHeight;s.style.animation='fly .45s ease-out forwards';setTimeout(()=>s.style.display='none',500);document.getElementById('message').textContent=hp===0?'ENEMY DEFEATED!':selected+' ATTACK!';if(hp===0)enemy.style.opacity=.25;}
+document.getElementById('start').onclick=async()=>{try{status.textContent='Requesting camera…';let stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});video.srcObject=stream;await video.play();overlay.style.display='none';if(!window.Hands){status.textContent='Hand tracking library failed to load. Check internet and reload.';overlay.style.display='flex';return;}const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.6});hands.onResults(r=>{ctx.clearRect(0,0,canvas.width,canvas.height);if(r.multiHandLandmarks&&r.multiHandLandmarks.length){let lm=r.multiHandLandmarks[0];ctx.save();ctx.translate(canvas.width,0);ctx.scale(-1,1);ctx.strokeStyle=handColor;ctx.fillStyle=handColor;ctx.lineWidth=7;ctx.shadowColor=handColor;ctx.shadowBlur=18;for(let i=0;i<lm.length;i++){let x=lm[i].x*canvas.width,y=lm[i].y*canvas.height;ctx.beginPath();ctx.arc(x,y,i===0?12:6,0,Math.PI*2);ctx.fill();}let links=[[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20],[5,9,13,17]];links.forEach(arr=>{ctx.beginPath();arr.forEach((n,i)=>{let p=lm[n];i?ctx.lineTo(p.x*canvas.width,p.y*canvas.height):ctx.moveTo(p.x*canvas.width,p.y*canvas.height)});ctx.stroke();});ctx.restore();let tips=[8,12,16,20],open=tips.every(n=>lm[n].y<lm[n-2].y);document.getElementById('gesture').textContent=open?'Open palm detected':'Hand tracked';if(open)cast(0.5,0.65); }else document.getElementById('gesture').textContent='Show one hand';});const cam=new Camera(video,{onFrame:async()=>await hands.send({image:video}),width:640,height:480});cam.start();}catch(e){status.textContent='Camera blocked or unavailable. Allow camera permission and use HTTPS.';overlay.style.display='flex';}};
+</script>
+</body></html>
